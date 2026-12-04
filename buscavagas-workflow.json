@@ -1,0 +1,281 @@
+
+{
+  "name": "BuscaVagas - Coletor de vagas",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [-272, 0],
+      "id": "bc57064c-52e5-4d1e-a071-e262a4f45664",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://remotive.com/api/remote-jobs",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "30"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [-96, 0],
+      "id": "cf572dd9-1b27-457a-b2ad-a256ed47111c",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// BuscaVagas - Filtro ampliado de TI\n\nconst itens = $input.all();\nconst vagasFiltradas = [];\n\nconst palavrasTI = [\n  \"support\", \"help desk\", \"service desk\", \"technical\",\n  \"customer support\", \"it support\", \"desktop\",\n  \"infrastructure\", \"network\", \"systems administrator\",\n  \"system administrator\", \"devops\", \"cloud\",\n  \"developer\", \"development\", \"software\", \"programmer\",\n  \"programming\", \"frontend\", \"front-end\", \"backend\",\n  \"back-end\", \"full stack\", \"fullstack\",\n  \"systems analyst\", \"system analyst\", \"it analyst\",\n  \"information technology\", \"technology\", \"database\",\n  \"qa\", \"quality assurance\", \"cybersecurity\",\n  \"security analyst\", \"analista de suporte\", \"suporte técnico\",\n  \"analista de sistemas\", \"desenvolvedor\", \"programador\",\n  \"infraestrutura\", \"redes\", \"tecnologia da informação\"\n];\n\nfor (const item of itens) {\n  const listaVagas = item.json.jobs || [];\n\n  for (const vaga of listaVagas) {\n    const titulo = (vaga.title || \"\").toLowerCase();\n    const correspondeTI = palavrasTI.some(palavra => titulo.includes(palavra));\n\n    if (correspondeTI) {\n      vagasFiltradas.push({\n        json: {\n          titulo: vaga.title || \"\",\n          empresa: vaga.company_name || \"\",\n          local: vaga.candidate_required_location || \"\",\n          link: vaga.url || \"\"\n        }\n      });\n    }\n  }\n}\n\nconst unicas = [\n  ...new Map(vagasFiltradas.map(vaga => [vaga.json.link, vaga])).values()\n];\n\nreturn unicas.slice(0, 10);\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [224, 32],
+      "id": "203b1122-a6ad-4a99-bba2-5322cfa34770",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "oportunidades",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job_url": "={{$json.link}}",
+            "titulo": "={{$json.titulo}}",
+            "empresa": "=\t{{$json.empresa}}",
+            "localizacao": "=\t{{$json.local}}"
+          },
+          "matchingColumns": ["job_url"],
+          "schema": [
+            {"id": "id", "displayName": "id", "required": false, "defaultMatch": true, "display": true, "type": "number", "canBeUsedToMatch": true, "removed": false},
+            {"id": "job_url", "displayName": "job_url", "required": true, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true, "removed": false},
+            {"id": "titulo", "displayName": "titulo", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false},
+            {"id": "empresa", "displayName": "empresa", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false},
+            {"id": "localizacao", "displayName": "localizacao", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false},
+            {"id": "data_cadastro", "displayName": "data_cadastro", "required": false, "defaultMatch": false, "display": true, "type": "dateTime", "canBeUsedToMatch": false},
+            {"id": "enviada", "displayName": "enviada", "required": false, "defaultMatch": false, "display": true, "type": "boolean", "canBeUsedToMatch": false, "removed": true}
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [448, -80],
+      "id": "ba49c3d9-bc84-448a-bfef-475a77337f8d",
+      "name": "Insert or update rows in a table"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "oportunidades",
+          "mode": "name"
+        },
+        "where": {
+          "values": [
+            {
+              "column": "enviada",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [672, -80],
+      "id": "9bfdc4c1-079d-4b07-b8af-b87f64fe8901",
+      "name": "Select rows from a table"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "85047442-0e5c-4cdc-bcf0-c4cc82d23474",
+              "leftValue": "={{ $json.id.toString() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [816, -80],
+      "id": "7c075e75-ee24-44a1-ad46-6df2ae7cdf72",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst vagas = $input.all();\n\nconst lista = vagas.map((item, index) => {\n  const vaga = item.json;\n  return `${index + 1}. ${vaga.titulo}\nEmpresa: ${vaga.empresa}\nLocal: ${vaga.localizacao}\nLink: ${vaga.job_url}`;\n});\n\nconst mensagem = `🔎 BuscaVagas - Novas oportunidades\n\n${lista.join('\\n\\n')}\n\nBoa sorte na busca!`;\n\nreturn [{\n  json: {\n    mensagem: mensagem,\n    ids: vagas.map(item => item.json.id)\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1008, -176],
+      "id": "d036cd66-7cd8-4873-bbf8-d4f0f7e340d8",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "oportunidades",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "enviada": "={{ true }}",
+            "id": "={{ $json.id }}"
+          },
+          "matchingColumns": ["id"],
+          "schema": [
+            {"id": "id", "displayName": "id", "required": false, "defaultMatch": true, "display": true, "type": "number", "canBeUsedToMatch": true, "removed": false},
+            {"id": "job_url", "displayName": "job_url", "required": true, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "titulo", "displayName": "titulo", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "empresa", "displayName": "empresa", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "localizacao", "displayName": "localizacao", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "data_cadastro", "displayName": "data_cadastro", "required": false, "defaultMatch": false, "display": true, "type": "dateTime", "canBeUsedToMatch": true},
+            {"id": "enviada", "displayName": "enviada", "required": false, "defaultMatch": false, "display": true, "type": "boolean", "canBeUsedToMatch": true, "removed": false}
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [1648, -176],
+      "id": "45e3d58d-3721-4c18-96cd-c15f88faf691",
+      "name": "Update rows in a table"
+    },
+    {
+      "parameters": {
+        "sendTo": "SEU_EMAIL_AQUI",
+        "subject": "BuscaVagas - Novas oportunidades de TI",
+        "emailType": "text",
+        "message": "={{ $json.mensagem }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [1232, -176],
+      "id": "16cf0141-820c-4399-9a0a-e1ccbe1efa47",
+      "name": "Send a message"
+    },
+    {
+      "parameters": {
+        "jsCode": "const dados = $('Code in JavaScript1').first().json;\n\nreturn (dados.ids || []).map(id => ({\n  json: {\n    id: id,\n    enviada: true\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1456, -176],
+      "id": "36c50b49-f868-4060-a9af-70c6204d7feb",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE TABLE IF NOT EXISTS oportunidades (\n    id SERIAL PRIMARY KEY,\n    job_url TEXT UNIQUE NOT NULL,\n    titulo TEXT,\n    empresa TEXT,\n    localizacao TEXT,\n    data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,\n    enviada BOOLEAN DEFAULT FALSE\n);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [528, 272],
+      "id": "714442d4-ebd2-489f-82ec-52b75f0d02a4",
+      "name": "Execute a SQL query"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [[{"node": "HTTP Request", "type": "main", "index": 0}]]
+    },
+    "HTTP Request": {
+      "main": [[{"node": "Code in JavaScript", "type": "main", "index": 0}]]
+    },
+    "Code in JavaScript": {
+      "main": [[{"node": "Insert or update rows in a table", "type": "main", "index": 0}]]
+    },
+    "Insert or update rows in a table": {
+      "main": [[{"node": "Select rows from a table", "type": "main", "index": 0}]]
+    },
+    "Select rows from a table": {
+      "main": [[{"node": "If", "type": "main", "index": 0}]]
+    },
+    "If": {
+      "main": [[{"node": "Code in JavaScript1", "type": "main", "index": 0}]]
+    },
+    "Code in JavaScript1": {
+      "main": [[{"node": "Send a message", "type": "main", "index": 0}]]
+    },
+    "Send a message": {
+      "main": [[{"node": "Code in JavaScript2", "type": "main", "index": 0}]]
+    },
+    "Code in JavaScript2": {
+      "main": [[{"node": "Update rows in a table", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ee5e8cc3-9bd7-435e-adb1-599c9cdda415",
+  "id": "lr6lEbPjIb9vcEcP",
+  "tags": []
+}
