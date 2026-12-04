@@ -2,7 +2,7 @@
 
 ## 1. Sobre o projeto
 
-O BuscaVagas é uma automação que realiza buscas periódicas por oportunidades de emprego remoto na área de Tecnologia da Informação (TI).
+O BuscaVagas é uma automação que realiza buscas periódicas por oportunidades de emprego  na área de TI.
 
 O objetivo é facilitar a procura por vagas, filtrando oportunidades relevantes e enviando um resumo por e-mail, sem a necessidade de realizar pesquisas manualmente todos os dias.
 
@@ -75,6 +75,3 @@ Nenhuma senha ou token deve ser publicado no repositório.
 - Melhorar os filtros por área de atuação.
 - Integrar alertas de vagas recebidos por outras plataformas.
 
-## 9. Autor
-
-Projeto acadêmico desenvolvido no curso de Análise e Desenvolvimento de Sistemas.
