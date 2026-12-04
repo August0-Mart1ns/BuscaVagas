@@ -1,0 +1,14 @@
+
+# Arquivos com senhas e configurações privadas
+.env
+.env.*
+!.env.example
+
+# Dados locais do Docker
+postgres_data/
+n8n_data/
+
+# Arquivos temporários
+*.log
+.DS_Store
+Thumbs.db
